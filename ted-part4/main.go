@@ -174,7 +174,7 @@ func (e *editor) draw() {
 		e.rowOffset = e.row - rows + 1
 	}
 	out := []byte("\x1b[?7l\x1b[?25l\x1b[H")
-	lines := highlightLines(e.buf.text(), e.buf.filename, e.theme)
+	lines := e.highlightedLines()
 	for sr := 0; sr < rows; sr++ {
 		fr := e.rowOffset + sr
 		if fr < len(lines) {

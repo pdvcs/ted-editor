@@ -24,6 +24,15 @@ func resolvedTheme(requested string) string {
 	return "dark"
 }
 
+// highlightedLines runs the highlighter only after the text changes. The theme
+// and filename stay the same while the editor runs.
+func (e *editor) highlightedLines() []string {
+	if e.buf.highlighted == nil {
+		e.buf.highlighted = highlightLines(e.buf.text(), e.buf.filename, e.theme)
+	}
+	return e.buf.highlighted
+}
+
 func highlightLines(text, filename, requestedTheme string) []string {
 	text = expandTabs(text)
 	ext := strings.ToLower(filepath.Ext(filename))

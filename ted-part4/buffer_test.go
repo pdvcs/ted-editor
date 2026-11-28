@@ -42,3 +42,22 @@ func TestUnicodeUsesRuneOffsets(t *testing.T) {
 		t.Fatal(b.text())
 	}
 }
+
+func TestLineCacheFollowsEdits(t *testing.T) {
+	b := &Buffer{original: []rune("ab"), pieces: []piece{{original, 0, 2}}}
+	want := func(step string, count int, first string) {
+		t.Helper()
+		if got := b.lineCount(); got != count || string(b.line(0)) != first {
+			t.Fatalf("%s: %d lines, first %q", step, got, string(b.line(0)))
+		}
+	}
+	want("open", 1, "ab")
+	b.newline(0, 1)
+	want("insert", 2, "a")
+	b.delete(0, 1)
+	want("delete", 1, "ab")
+	b.undoEdit(0, 1)
+	want("undo", 2, "a")
+	b.redoEdit(1, 0)
+	want("redo", 1, "ab")
+}
