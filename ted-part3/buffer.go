@@ -25,6 +25,7 @@ type tableSnapshot struct {
 type Buffer struct {
 	original, add []rune
 	pieces        []piece
+	cache         [][]rune // lines of the current text; nil after an edit
 	filename      string
 	dirty         bool
 	undo, redo    []tableSnapshot
@@ -71,14 +72,20 @@ func (b *Buffer) runes() []rune {
 
 func (b *Buffer) text() string { return string(b.runes()) }
 
+// lines rebuilds the document only after the pieces change. Each line is a
+// slice of one shared copy of the text, so callers must not modify it.
 func (b *Buffer) lines() [][]rune {
-	rs := b.runes()
-	parts := strings.Split(string(rs), "\n")
-	out := make([][]rune, len(parts))
-	for i := range parts {
-		out[i] = []rune(parts[i])
+	if b.cache == nil {
+		rs, start := b.runes(), 0
+		for i, r := range rs {
+			if r == '\n' {
+				b.cache = append(b.cache, rs[start:i])
+				start = i + 1
+			}
+		}
+		b.cache = append(b.cache, rs[start:])
 	}
-	return out
+	return b.cache
 }
 
 func (b *Buffer) line(row int) []rune { return b.lines()[row] }
@@ -129,6 +136,7 @@ func (b *Buffer) undoEdit(row, col int) (int, int, bool) {
 	s := b.undo[len(b.undo)-1]
 	b.undo = b.undo[:len(b.undo)-1]
 	b.pieces = clonePieces(s.pieces)
+	b.cache = nil
 	b.dirty = true
 	return s.row, s.col, true
 }
@@ -141,6 +149,7 @@ func (b *Buffer) redoEdit(row, col int) (int, int, bool) {
 	s := b.redo[len(b.redo)-1]
 	b.redo = b.redo[:len(b.redo)-1]
 	b.pieces = clonePieces(s.pieces)
+	b.cache = nil
 	b.dirty = true
 	return s.row, s.col, true
 }
@@ -149,6 +158,7 @@ func (b *Buffer) insertAt(off int, text []rune) {
 	if len(text) == 0 {
 		return
 	}
+	b.cache = nil
 	start := len(b.add)
 	b.add = append(b.add, text...)
 	fresh := piece{added, start, len(text)}
@@ -183,6 +193,7 @@ func (b *Buffer) deleteRange(start, end int) {
 	if start >= end {
 		return
 	}
+	b.cache = nil
 	out := make([]piece, 0, len(b.pieces))
 	pos := 0
 	for _, p := range b.pieces {
